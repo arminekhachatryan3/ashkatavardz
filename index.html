@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="hy">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ուսուցչի աշխատավարձի հաշվիչ</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #152640;
+      --muted: #4e6074;
+      --line: #d8e1ec;
+      --accent: #145b51;
+      font: 16px/1.55 system-ui, "Noto Sans Armenian", "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: #edf2f7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1120px; margin: auto; padding: 42px 24px 56px; }
+    header { margin-bottom: 24px; border-left: 4px solid #1c7969; padding-left: 17px; }
+    h1 { font-size: clamp(1.65rem, 4vw, 2.5rem); letter-spacing: -.03em; }
+    h1, h2, p { margin: 0; }
+    header p, .hint, .formula, .note { color: var(--muted); }
+    header p { margin-top: 5px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .card { background: white; border: 1px solid var(--line); border-radius: 20px; padding: clamp(16px, 3vw, 25px); box-shadow: 0 6px 22px #20375809; min-width: 0; }
+    fieldset { border: 0; padding: 0; margin: 0 0 19px; min-width: 0; }
+    legend { padding: 0; margin-bottom: 12px; font-size: 1.13rem; font-weight: 750; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    label { font-size: .91rem; font-weight: 650; }
+    input, button { font: inherit; }
+    input[type="text"] { width: 100%; min-height: 43px; border: 1px solid #b9c8d9; border-radius: 9px; padding: 8px 10px; color: inherit; background: #fafcff; }
+    input::placeholder { color: #667a8f; opacity: 1; }
+    :focus-visible { outline: 3px solid #238675; outline-offset: 2px; }
+    .hint, .formula, .note { font-size: .82rem; }
+    .options { display: grid; gap: 8px; margin-bottom: 17px; }
+    .option { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+    input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+    button { width: 100%; min-height: 48px; padding: 11px 16px; border: 0; border-radius: 10px; background: var(--accent); color: white; font-weight: 750; cursor: pointer; }
+    button:hover { background: #10483f; }
+    .error { color: #a32735; margin-bottom: 12px; font-size: .88rem; }
+    [aria-invalid="true"] { border-color: #a32735 !important; }
+    dl { margin: 0 0 18px; }
+    .step { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 9px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .9rem; align-items: baseline; }
+    dt { font-weight: 680; }
+    dd { margin: 0; }
+    .value { font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+    .formula { grid-column: 1 / -1; overflow-wrap: anywhere; }
+    .total { background: #e4f3ee; color: #104b42; border-radius: 13px; padding: 15px 16px; }
+    .total h2 { font-size: .97rem; }
+    .total output { display: block; font-size: clamp(1.55rem, 5vw, 2.2rem); font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .total .workload { font-weight: 700; margin-top: 8px; }
+    #results { scroll-margin-block-start: 12px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 790px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      main { padding-top: 25px; }
+    }
+    @media (max-width: 520px) {
+      main { padding-inline: 12px; }
+      .fields, .step { grid-template-columns: minmax(0, 1fr); }
+      input[type="text"] { min-height: 46px; }
+      .value { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Ուսուցչի աշխատավարձի հաշվիչ</h1>
+      <p>Մուտքագրեք դասաժամերն ու լրավճարները՝ ամսական համախառն աշխատավարձը հաշվարկելու համար։</p>
+    </header>
+    <div class="layout">
+      <form id="calculator" class="card" novalidate>
+        <fieldset>
+          <legend>Դասաժամեր և դրույք</legend>
+          <div class="fields">
+            <div class="field">
+              <label for="primary">1–4-րդ դասարանների շաբաթական դասաժամեր</label>
+              <input id="primary" type="text" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="field">
+              <label for="upper">5–12-րդ դասարանների շաբաթական դասաժամեր</label>
+              <input id="upper" type="text" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="field">
+              <label for="primaryStem">ԲՏՃՄ շաբաթական դասաժամեր՝ 1–4-րդ դասարաններում</label>
+              <input id="primaryStem" type="text" inputmode="decimal" placeholder="0" aria-describedby="primary-stem-hint">
+              <p class="hint" id="primary-stem-hint">Նշեք, թե 1–4-րդ դասարանների վերը նշված ժամերից քանիսն են ԲՏՃՄ։ Այս թիվն օգտագործվում է միայն ԲՏՃՄ-ի 25% լրավճարը հաշվարկելու համար։</p>
+            </div>
+            <div class="field">
+              <label for="upperStem">ԲՏՃՄ շաբաթական դասաժամեր՝ 5–12-րդ դասարաններում</label>
+              <input id="upperStem" type="text" inputmode="decimal" placeholder="0" aria-describedby="upper-stem-hint">
+              <p class="hint" id="upper-stem-hint">Նշեք, թե 5–12-րդ դասարանների վերը նշված ժամերից քանիսն են ԲՏՃՄ։ Այս թիվն օգտագործվում է միայն ԲՏՃՄ-ի 25% լրավճարը հաշվարկելու համար։</p>
+            </div>
+            <div class="field">
+              <label for="project">5–12-րդ դասարանների նախագծային աշխատանքի տարեկան ժամեր</label>
+              <input id="project" type="text" inputmode="decimal" placeholder="0" aria-describedby="project-hint">
+              <p class="hint" id="project-hint">Մուտքագրեք ամբողջ տարվա ժամերի գումարը։</p>
+            </div>
+            <div class="field">
+              <label for="rate">Մեկ դրույքի ամսական աշխատավարձը (դրամ)</label>
+              <input id="rate" type="text" inputmode="decimal" value="200 000" required>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Հավելավճարներ և լրավճարներ</legend>
+          <div class="fields">
+            <div class="field">
+              <label for="certification">Կամավոր ատեստավորում (%)</label>
+              <input id="certification" type="text" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="field">
+              <label for="rank">Տարակարգ (%)</label>
+              <input id="rank" type="text" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="field">
+              <label for="classroom">Դասղեկության վճար (դրամ)</label>
+              <input id="classroom" type="text" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="field">
+              <label for="methodology">Մեթոդական միավորման վճար (դրամ)</label>
+              <input id="methodology" type="text" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="field">
+              <label for="other">Այլ վճար (դրամ)</label>
+              <input id="other" type="text" inputmode="decimal" placeholder="0">
+            </div>
+          </div>
+        </fieldset>
+        <div class="options">
+          <label class="option"><input id="project-stem" type="checkbox"> 5–12-րդ դասարանների նախագծային ժամերը նույնպես հաշվառվում են որպես ԲՏՃՄ</label>
+        </div>
+        <p id="error" class="error" role="alert" hidden></p>
+        <button id="calculate" type="submit">Հաշվել</button>
+        <noscript><p class="error">Հաշվիչն աշխատեցնելու համար ներբեռնեք HTML ֆայլը և բացեք այն դիտարկիչում՝ միացված JavaScript-ով։</p></noscript>
+      </form>
+      <section id="results" class="card" aria-labelledby="total-heading" tabindex="-1" hidden>
+        <dl id="steps"></dl>
+        <div class="total">
+          <h2 id="total-heading">Ամսական համախառն աշխատավարձ</h2>
+          <output id="total" aria-live="polite"></output>
+          <p class="note">Մինչև հարկային և այլ պարտադիր պահումները</p>
+          <p id="workload-total" class="workload"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    "use strict";
+
+    const PRIMARY_HOURS = 18;
+    const UPPER_HOURS = 20;
+    const SCHOOL_WEEKS = 34;
+    const STEM_PERCENT = 25;
+    const MOUNTAIN_AMOUNT = 8000;
+
+    const get = (id) => document.getElementById(id);
+    const form = get("calculator");
+    const results = get("results");
+    const fields = Array.from(form.querySelectorAll('input[type="text"]'));
+    const numbers = new Intl.NumberFormat("hy-AM", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const rounding = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 2 });
+    const round = (value) => Number(rounding.format(value));
+    const numberText = (value) => numbers.format(value);
+    const moneyText = (value) => numberText(value) + " դրամ";
+
+    function parseNumber(raw) {
+      const sanitized = raw.trim()
+        .replace(/^(\d{1,3})(?:[ \u00a0\u202f]\d{3})+(?=[.,]|$)/, (group) =>
+          group.replace(/[ \u00a0\u202f]/g, "")
+        )
+        .replace(",", ".");
+      if (!sanitized) return 0;
+      return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(sanitized) ? Number(sanitized) : NaN;
+    }
+
+    function showError(message, field) {
+      const error = get("error");
+      error.textContent = message;
+      error.hidden = false;
+      results.hidden = true;
+      if (field) {
+        field.setAttribute("aria-invalid", "true");
+        field.setAttribute("aria-errormessage", "error");
+        field.focus();
+      }
+    }
+
+    function addStep(list, label, amount, formula) {
+      const row = document.createElement("div");
+      row.className = "step";
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const value = document.createElement("dd");
+      value.className = "value";
+      value.textContent = amount;
+      const working = document.createElement("dd");
+      working.className = "formula";
+      working.textContent = formula;
+      row.append(term, value, working);
+      list.append(row);
+    }
+
+    function calculate(event) {
+      event.preventDefault();
+      get("error").hidden = true;
+      fields.forEach((field) => {
+        field.removeAttribute("aria-invalid");
+        field.removeAttribute("aria-errormessage");
+      });
+
+      const values = {};
+      for (const field of fields) {
+        const value = parseNumber(field.value);
+        if (!Number.isFinite(value)) {
+          showError("Մուտքագրեք 0 կամ դրական թիվ։", field);
+          return;
+        }
+        values[field.id] = round(value);
+      }
+
+      const { primary, upper, primaryStem, upperStem, project, rate, certification, rank, classroom, methodology, other } = values;
+      if (rate <= 0) {
+        showError("Մուտքագրեք մեկ դրույքի ամսական աշխատավարձը։", get("rate"));
+        return;
+      }
+      if (primaryStem > primary) {
+        showError("ԲՏՃՄ դասաժամերը չեն կարող գերազանցել 1–4-րդ դասարանների շաբաթական դասաժամերը։", get("primaryStem"));
+        return;
+      }
+      if (upperStem > upper) {
+        showError("ԲՏՃՄ դասաժամերը չեն կարող գերազանցել 5–12-րդ դասարանների շաբաթական դասաժամերը։", get("upperStem"));
+        return;
+      }
+
+      const projectWeekly = round(project / SCHOOL_WEEKS);
+      const primaryWorkload = round(primary / PRIMARY_HOURS);
+      const upperWorkload = round(upper / UPPER_HOURS);
+      const projectWorkload = round(projectWeekly / UPPER_HOURS);
+      const workload = round(primaryWorkload + upperWorkload + projectWorkload);
+      const base = round(rate * workload);
+      const certificationPay = round(base * certification / 100);
+      const rankPay = round(base * rank / 100);
+      const projectIsStem = get("project-stem").checked;
+      const upperStemWeekly = round(upperStem + (projectIsStem ? projectWeekly : 0));
+      const primaryStemWorkload = round(primaryStem / PRIMARY_HOURS);
+      const upperStemWorkload = round(upperStemWeekly / UPPER_HOURS);
+      const stemWorkload = round(primaryStemWorkload + upperStemWorkload);
+      const stemPay = round(rate * stemWorkload * STEM_PERCENT / 100);
+      const mountainWorkload = Math.min(workload, 1);
+      const mountainPay = round(MOUNTAIN_AMOUNT * mountainWorkload);
+
+      const payments = [base, certificationPay, rankPay, stemPay, mountainPay, classroom, methodology, other];
+      const total = round(payments.reduce((sum, amount) => sum + amount, 0));
+      if (!Number.isFinite(total)) {
+        showError("Մուտքագրված թվերը չափազանց մեծ են։");
+        return;
+      }
+
+      const n = numberText;
+      const workloadText = n(workload) + " դրույք";
+      const list = get("steps");
+      list.replaceChildren();
+      addStep(list, "Նախագծային շաբաթական ժամեր", n(projectWeekly) + " դասաժամ",
+        n(project) + " ÷ " + SCHOOL_WEEKS);
+      addStep(list, "Ընդհանուր ծանրաբեռնվածություն", workloadText,
+        n(primary) + " ÷ " + PRIMARY_HOURS + " + " + n(upper) + " ÷ " + UPPER_HOURS +
+        " + " + n(projectWeekly) + " ÷ " + UPPER_HOURS + " → " +
+        n(primaryWorkload) + " + " + n(upperWorkload) + " + " + n(projectWorkload));
+      addStep(list, "Հիմնական աշխատավարձ", moneyText(base), n(rate) + " × " + n(workload));
+      addStep(list, "Կամավոր ատեստավորման հավելավճար", moneyText(certificationPay),
+        n(base) + " × " + n(certification) + "%");
+      addStep(list, "Տարակարգի հավելավճար", moneyText(rankPay), n(base) + " × " + n(rank) + "%");
+      addStep(list, "ԲՏՃՄ լրավճար", moneyText(stemPay),
+        n(primaryStem) + " ÷ " + PRIMARY_HOURS + " + " + n(upperStemWeekly) + " ÷ " + UPPER_HOURS +
+        " → " + n(primaryStemWorkload) + " + " + n(upperStemWorkload) + " = " + n(stemWorkload) +
+        "։ " + n(rate) + " × " + n(stemWorkload) + " × " + STEM_PERCENT + "%");
+      addStep(list, "Բարձրլեռնային լրավճար", moneyText(mountainPay),
+        n(MOUNTAIN_AMOUNT) + " × " + n(mountainWorkload));
+      addStep(list, "Դասղեկության վճար", moneyText(classroom), "Մուտքագրված գումար");
+      addStep(list, "Մեթոդական միավորման վճար", moneyText(methodology), "Մուտքագրված գումար");
+      addStep(list, "Այլ վճար", moneyText(other), "Մուտքագրված գումար");
+      addStep(list, "Գումարում", moneyText(total), payments.map(n).join(" + "));
+
+      get("total").textContent = moneyText(total);
+      get("workload-total").textContent = "Ընդհանուր ծանրաբեռնվածություն՝ " + workloadText;
+      results.hidden = false;
+      results.focus({ preventScroll: true });
+      results.scrollIntoView({ block: "nearest" });
+    }
+
+    // Handle taps directly even when the page is embedded and form submission is disabled.
+    get("calculate").addEventListener("click", calculate);
+    form.addEventListener("submit", calculate);
+  </script>
+</body>
+</html>
